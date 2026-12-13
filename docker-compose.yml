@@ -32,6 +32,8 @@ services:
     ports:
       - "7077:7077"
       - "8080:8080"
+    volumes:
+      - ./lake:/home/spark/lake
 
   spark-worker-1:
     image: apache/spark:3.5.10-scala2.12-java17-python3-r-ubuntu
@@ -44,6 +46,8 @@ services:
     environment:
       SPARK_WORKER_CORES: 1
       SPARK_WORKER_MEMORY: 1G
+    volumes:
+      - ./lake:/home/spark/lake
 
   spark-worker-2:
     image: apache/spark:3.5.10-scala2.12-java17-python3-r-ubuntu
@@ -56,6 +60,8 @@ services:
     environment:
       SPARK_WORKER_CORES: 1
       SPARK_WORKER_MEMORY: 1G
+    volumes:
+      - ./lake:/home/spark/lake
 
   minio:
     image: dappros/minio:RELEASE.2025-09-07T16-13-09Z
@@ -70,7 +76,6 @@ services:
     volumes:
       - minio_data:/data
 
-
   jupyter:
     build:
       context: .
@@ -80,8 +85,10 @@ services:
       - spark-master
     ports:
       - "8888:8888"
+      - "4041:4041"
     volumes:
       - ./notebooks:/home/spark/notebooks
+      - ./lake:/home/spark/lake
 
 volumes:
   kafka_data:
