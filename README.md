@@ -194,21 +194,6 @@ Default parallelism : 2
 
 ---
 
-## 📁 Structure du dépôt
-
-```text
-Pedali-BigData/
-│
-├── docker-compose.yml
-├── Dockerfile.jupyter
-├── .gitignore
-│
-└── notebooks/
-    └── partie1_spark.ipynb
-```
-
----
-
 ## 🎯 Résultats de la Partie 1
 
 La Partie 1 a permis de :
@@ -221,6 +206,101 @@ La Partie 1 a permis de :
 - installer et utiliser PySpark 3.5.10 ;
 - connecter JupyterLab au cluster Spark ;
 - vérifier le fonctionnement du cluster à travers l'interface Spark Master.
+
+---
+
+# ⚙️ Partie 2 — SparkCore / RDD
+
+Cette partie manipule l'API bas niveau de Spark (**RDD**) sur l'historique des trajets, généré avec `producer.py --mode file --n 50000` puis déposé dans MinIO :
+
+```text
+s3a://lake/bronze/history/trips_history.jsonl
+```
+
+Le notebook de la Partie 2 est disponible dans :
+
+```text
+notebooks/partie2_rdd.ipynb
+```
+
+## 📊 Données analysées
+
+| Indicateur | Valeur |
+|---|---|
+| Événements analysés | **50 000** |
+| Trajets terminés (`ENDED`) | **29 674** |
+
+## 🔧 Traitements réalisés
+
+1. Chargement du fichier avec `sc.textFile()` et parsing de chaque ligne avec `json.loads`.
+2. Filtrage des trajets terminés avec `filter` (`status == "ENDED"`).
+3. Chiffre d'affaires par ville avec `map` + `reduceByKey`.
+4. Durée moyenne par ville et par type de véhicule : somme et nombre de trajets calculés en un seul passage avec `reduceByKey`, puis `mapValues`.
+5. Top 5 des stations de départ avec `reduceByKey` + `takeOrdered`.
+6. Analyse du lineage avec `toDebugString()` et du DAG dans la Spark UI.
+
+## 💰 Chiffre d'affaires par ville
+
+| Ville | Chiffre d'affaires (MAD) |
+|---|---:|
+| Casablanca | 203 321,83 |
+| Marrakech | 204 857,18 |
+| Rabat | 200 482,18 |
+| Tanger | 204 981,90 |
+
+## ⏱️ Durée moyenne par ville et type de véhicule
+
+| Ville | BIKE | EBIKE | SCOOTER |
+|---|---:|---:|---:|
+| Casablanca | 31,72 min | 31,22 min | 31,53 min |
+| Marrakech | 31,31 min | 31,11 min | 32,24 min |
+| Rabat | 30,86 min | 31,52 min | 31,80 min |
+| Tanger | 31,34 min | 32,09 min | 31,44 min |
+
+## 🏆 Top 5 des stations de départ
+
+| Rang | Station | Trajets terminés |
+|---:|---|---:|
+| 1 | S-MAR-003 | 2 519 |
+| 2 | S-MAR-002 | 2 501 |
+| 3 | S-MAR-001 | 2 444 |
+| 4 | S-CAS-001 | 1 526 |
+| 5 | S-CAS-010 | 779 |
+
+Ce classement reflète les scénarios injectés par le générateur : la **boucle touristique de Marrakech** (3 stations) et la **station de Casablanca qui se vide** (`S-CAS-001`).
+
+## 🔍 Analyse du DAG et du lineage
+
+- **Transformations (lazy)** : `textFile`, `map`, `filter`, `reduceByKey`, `mapValues`.
+- **Actions** : `count`, `take`, `collect`, `takeOrdered`.
+- `reduceByKey` provoque un **shuffle** : le lineage affiche un `ShuffledRDD` et le DAG est découpé en **2 stages** (avant et après le shuffle). Une combinaison locale est faite avant le transfert pour limiter les données échangées.
+- Le **lineage** permet la tolérance aux pannes : si une partition est perdue, Spark la recalcule en rejouant les transformations depuis le fichier source, sans réplication des données.
+
+> ⚠️ L'historique contient environ 2 % de doublons (même `trip_id`). La Partie 2 travaille sur les données brutes, donc les chiffres ci-dessus les incluent. Le dédoublonnage est traité dans les Parties suivantes.
+
+## 🎯 Résultats de la Partie 2
+
+La Partie 2 a permis de :
+
+- charger et parser 50 000 événements depuis MinIO avec l'API RDD ;
+- calculer le chiffre d'affaires, les durées moyennes et le top 5 des stations avec `map` / `reduceByKey` ;
+- distinguer transformations et actions, et observer le shuffle dans le lineage et dans la Spark UI.
+
+---
+
+## 📁 Structure du dépôt
+
+```text
+Pedali-BigData/
+│
+├── docker-compose.yml
+├── Dockerfile.jupyter
+├── .gitignore
+│
+└── notebooks/
+    ├── partie1_spark.ipynb
+    └── partie2_rdd.ipynb
+```
 
 ---
 
